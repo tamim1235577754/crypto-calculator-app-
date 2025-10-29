@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Calculator Web App</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for subtle shadows and transitions */
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #1f2937;
+            --card-bg: #f9fafb;
+            --accent-color: #3b82f6;
+            --shadow-color: rgba(0, 0, 0, 0.05);
+        }
+
+        .dark-mode {
+            --bg-color: #1f2937;
+            --text-color: #f9fafb;
+            --card-bg: #374151;
+            --accent-color: #60a5fa;
+            --shadow-color: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            box-shadow: 0 4px 6px -1px var(--shadow-color), 0 2px 4px -2px var(--shadow-color);
+            transition: background-color 0.3s;
+        }
+
+        .btn-calculate {
+            background-color: var(--accent-color);
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn-calculate:hover {
+            background-color: #2563eb;
+        }
+
+        .btn-calculate:active {
+            transform: scale(0.98);
+        }
+
+        /* Fade-in animation for results */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-output {
+            animation: fadeIn 0.4s ease-out;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 flex flex-col items-center">
+
+    <!-- Dark Mode Toggle -->
+    <div class="fixed top-4 right-4 z-10">
+        <button id="modeToggle" class="p-2 rounded-full bg-gray-200 dark-mode:bg-gray-700 text-gray-800 dark-mode:text-gray-200 shadow-md transition-colors">
+            <svg id="sunIcon" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg id="moonIcon" class="w-6 h-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Main Application Container -->
+    <div class="w-full max-w-4xl space-y-8">
+        <!-- Header -->
+        <header class="text-center py-4">
+            <h1 class="text-4xl font-extrabold" style="color: var(--accent-color);">Crypto Calculator</h1>
+            <p class="text-lg mt-2 text-gray-600 dark-mode:text-gray-400">Easily perform your crypto calculations.</p>
+        </header>
+
+        <!-- Main Card Section -->
+        <div class="card p-6 rounded-xl">
+            <!-- Selector -->
+            <label for="calculatorType" class="block text-lg font-medium mb-2">Select the type of calculation:</label>
+            <select id="calculatorType" class="w-full p-3 border border-gray-300 dark-mode:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-white dark-mode:bg-gray-800 dark-mode:text-white transition-colors">
+                <option value="" disabled selected>--- Select Calculator ---</option>
+                <option value="trading_event">1. Binance Trading Event</option>
+                <option value="fcfs_winner">2. Random / FCFS Winner Calculator</option>
+                <option value="ido_allocation">3. IDO Allocation Calculator</option>
+                <option value="staking">4. Staking Calculator</option>
+                <option value="alpha_checker">5. Binance Alpha (Winner Checker)</option>
+                <option value="web3_campaign">6. Binance Web3 Campaign (Multi-Task)</option>
+            </select>
+
+            <!-- Dynamic Input Area -->
+            <div id="calculatorInputs" class="mt-6 space-y-4">
+                <!-- Inputs will be dynamically loaded here -->
+            </div>
+
+            <!-- Calculation Button -->
+            <button id="calculateBtn" class="btn-calculate w-full mt-6 py-3 text-white font-semibold rounded-lg shadow-md hover:shadow-lg transition-all transform hidden">
+                Calculate
+            </button>
+
+            <!-- Results Area -->
+            <div id="resultsOutput" class="mt-6 p-4 rounded-lg bg-blue-100 dark-mode:bg-blue-900 border-l-4 border-blue-500 dark-mode:border-blue-400 text-blue-800 dark-mode:text-blue-200 hidden result-output">
+                <p class="font-bold text-lg">Result:</p>
+                <p id="resultText" class="mt-2 text-xl font-extrabold"></p>
+            </div>
+            
+            <!-- CSV Export Button -->
+            <button id="exportCsvBtn" class="w-full mt-4 py-2 bg-gray-400 text-white font-semibold rounded-lg shadow-md hover:bg-gray-500 transition-colors hidden">
+                Download Results as CSV
+            </button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-12 py-4 text-center text-gray-500 dark-mode:text-gray-400">
+        <p>Built with ❤️ by Tamim</p>
+    </footer>
+
+    <script>
+        const calculatorType = document.getElementById('calculatorType');
+        const calculatorInputs = document.getElementById('calculatorInputs');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const resultsOutput = document.getElementById('resultsOutput');
+        const resultText = document.getElementById('resultText');
+        const exportCsvBtn = document.getElementById('exportCsvBtn');
+        const modeToggle = document.getElementById('modeToggle');
+        const body = document.body;
+        const sunIcon = document.getElementById('sunIcon');
+        const moonIcon = document.getElementById('moonIcon');
+
+        // --- Utility Functions ---
+
+        /**
+         * Parses string input supporting K, M, B notations into a number.
+         * Example: "2k" -> 2000, "1.5M" -> 1500000
+         * @param {string} input - The input string.
+         * @returns {number} The parsed number.
+         */
+        function parseNotation(input) {
+            if (typeof input !== 'string') return 0;
+            let value = input.trim().toUpperCase();
+            if (!value) return 0;
+
+            const multiplierMap = {
+                'K': 1000,
+                'M': 1000000,
+                'B': 1000000000
+            };
+
+            const suffix = value[value.length - 1];
+            let numberPart = value;
+            let multiplier = 1;
+
+            if (multiplierMap[suffix]) {
+                multiplier = multiplierMap[suffix];
+                numberPart = value.substring(0, value.length - 1);
+            }
+
+            // Clean up commas, spaces, etc.
+            numberPart = numberPart.replace(/,/g, '');
+
+            // Ensure we get a valid number
+            const num = parseFloat(numberPart);
+
+            if (isNaN(num)) return 0;
+            return num * multiplier;
+        }
+
+        /**
+         * Formats a number to 2 decimal places and handles large numbers for display.
+         * @param {number} num - The number to format.
+         * @returns {string} The formatted string.
+         */
+        function formatNumber(num) {
+            if (isNaN(num)) return '0.00';
+            // Use toFixed for general precision, but also ensure scientific notation is avoided
+            return parseFloat(num.toFixed(8)).toLocaleString('en-US', { maximumFractionDigits: 8 });
+        }
+        
+        // --- UI Rendering Functions ---
+
+        /**
+         * Creates a labeled input field.
+         * @param {string} id - The input ID.
+         * @param {string} labelText - The text for the label.
+         * @param {string} placeholder - The input placeholder.
+         * @returns {string} The HTML string for the input field.
+         */
+        function createInputField(id, labelText, placeholder = '') {
+            return `
+                <div>
+                    <label for="${id}" class="block text-sm font-medium mb-1">${labelText}</label>
+                    <input type="text" id="${id}" placeholder="${placeholder}"
+                        class="w-full p-3 border border-gray-300 dark-mode:border-gray-600 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-white dark-mode:bg-gray-800 dark-mode:text-white transition-colors"
+                        oninput="validateInput(this)" />
+                </div>
+            `;
+        }
+
+        /**
+         * Validates input to allow numbers, decimal, and K/M/B suffixes.
+         * @param {HTMLInputElement} inputElement - The input element to validate.
+         */
+        function validateInput(inputElement) {
+            let value = inputElement.value.trim().toUpperCase();
+            // Allow digits, decimals, K, M, B (case-insensitive)
+            inputElement.value = value.replace(/[^0-9.KMB]/g, '');
+        }
+
+        // --- Core Calculation Logic ---
+
+        const calculators = {
+            // 1. Binance Trading Event
+            'trading_event': {
+                title: 'Binance Trading Event Calculator',
+                inputs: [
+                    { id: 'pool', label: 'Total Reward Pool', placeholder: 'e.g., 50000 USDT' },
+                    { id: 'totalVolume', label: 'Total Volume', placeholder: 'e.g., 100M' },
+                    { id: 'yourVolume', label: 'Your Volume', placeholder: 'e.g., 15K' }
+                ],
+                calculate: (data) => {
+                    const pool = parseNotation(data.pool);
+                    const totalVolume = parseNotation(data.totalVolume);
+                    const yourVolume = parseNotation(data.yourVolume);
+
+                    if (totalVolume === 0) return { result: 'Volume cannot be zero', unit: '' };
+
+                    const reward = (yourVolume / totalVolume) * pool;
+                    return { result: formatNumber(reward), unit: 'USDT' };
+                },
+                outputTemplate: (val, unit) => `Your Reward = ${val} ${unit}`
+            },
+
+            // 2. Random / FCFS Winner Calculator
+            'fcfs_winner': {
+                title: 'Random / FCFS Winner Calculator',
+                inputs: [
+                    { id: 'totalPool', label: 'Total Reward Pool', placeholder: 'e.g., 10000 USDT' },
+                    { id: 'totalWinners', label: 'Total Winners', placeholder: 'e.g., 2000' }
+                ],
+                calculate: (data) => {
+                    const totalPool = parseNotation(data.totalPool);
+                    const totalWinners = parseNotation(data.totalWinners);
+
+                    if (totalWinners === 0) return { result: 'Number of Winners cannot be zero', unit: '' };
+
+                    const rewardPerWinner = totalPool / totalWinners;
+                    return { result: formatNumber(rewardPerWinner), unit: 'USDT' };
+                },
+                outputTemplate: (val, unit) => `Each Winner Gets = ${val} ${unit}`
+            },
+
+            // 3. IDO Allocation Calculator
+            'ido_allocation': {
+                title: 'IDO Allocation Calculator',
+                inputs: [
+                    { id: 'totalAllocation', label: 'Total Allocation', placeholder: 'e.g., 5.6M Tokens' },
+                    { id: 'totalSubscription', label: 'Total Subscription Amount', placeholder: 'e.g., 10M' },
+                    { id: 'yourSubscription', label: 'Your Subscription Amount', placeholder: 'e.g., 40' }
+                ],
+                calculate: (data) => {
+                    const totalAllocation = parseNotation(data.totalAllocation);
+                    const totalSubscription = parseNotation(data.totalSubscription);
+                    const yourSubscription = parseNotation(data.yourSubscription);
+
+                    if (totalSubscription === 0) return { result: 'Total Subscription cannot be zero', unit: '' };
+
+                    const allocation = (yourSubscription / totalSubscription) * totalAllocation;
+                    return { result: formatNumber(allocation), unit: 'Tokens' };
+                },
+                outputTemplate: (val, unit) => `Your Allocation = ${val} ${unit}`
+            },
+
+            // 4. Staking Calculator
+            'staking': {
+                title: 'Staking Calculator',
+                inputs: [
+                    { id: 'aprApy', label: 'APR or APY (%)', placeholder: 'e.g., 12.5' },
+                    { id: 'stakedAmount', label: 'Your Staked Amount', placeholder: 'e.g., 1000 Tokens' }
+                ],
+                calculate: (data) => {
+                    const aprApy = parseNotation(data.aprApy);
+                    const stakedAmount = parseNotation(data.stakedAmount);
+
+                    const interest = (stakedAmount * aprApy) / 100;
+                    return { result: formatNumber(interest), unit: 'Tokens (or USDT)' };
+                },
+                outputTemplate: (val, unit) => `Your Interest = ${val} ${unit} (Approx. Yearly)`
+            },
+
+            // 5. Binance Alpha (Winner Claim Checker)
+            'alpha_checker': {
+                title: 'Binance Alpha (Winner Claim Checker)',
+                inputs: [
+                    { id: 'rewardPool', label: 'Total Reward Pool', placeholder: 'e.g., 20000' },
+                    { id: 'rewardPerWinner', label: 'Reward per Winner', placeholder: 'e.g., 20' }
+                ],
+                calculate: (data) => {
+                    const rewardPool = parseNotation(data.rewardPool);
+                    const rewardPerWinner = parseNotation(data.rewardPerWinner);
+
+                    if (rewardPerWinner === 0) return { result: 'Reward Amount cannot be zero', unit: '' };
+
+                    const totalWinners = rewardPool / rewardPerWinner;
+                    // Winners count should be an integer
+                    return { result: Math.floor(totalWinners).toLocaleString('en-US'), unit: '' };
+                },
+                outputTemplate: (val, unit) => `Total Claimable Winners = ${val} ${unit}`
+            },
+
+            // 6. Binance Web3 Campaign (Multi-Task Calculator) - Requires special rendering
+            'web3_campaign': {
+                title: 'Binance Web3 Campaign (Multi-Task Calculator)',
+                render: () => {
+                    let html = `<h3 class="text-xl font-semibold mb-4 text-blue-600 dark-mode:text-blue-400">Web3 Campaign (10 Tasks)</h3><div class="space-y-4" id="web3Tasks">`;
+                    
+                    for (let i = 1; i <= 10; i++) {
+                        html += `
+                            <div class="p-4 border border-gray-300 dark-mode:border-gray-700 rounded-lg bg-white dark-mode:bg-gray-700 shadow-sm transition-colors">
+                                <h4 class="font-bold mb-3">Task ${i}</h4>
+                                <div class="space-y-3">
+                                    ${createInputField(`task${i}_pool`, 'Total Reward Pool', 'e.g., 1000')}
+                                    ${createInputField(`task${i}_winners`, 'Total Winners', 'e.g., 500')}
+                                    <div class="mt-2 p-3 rounded-md bg-gray-100 dark-mode:bg-gray-600 text-sm">
+                                        <span class="font-medium">Reward per Winner:</span> <span id="task${i}_reward" class="font-bold text-green-600 dark-mode:text-green-300">N/A</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    html += `</div>`;
+                    calculatorInputs.innerHTML = html;
+                    
+                    // Add listeners for instant sub-calculation
+                    const taskInputs = document.querySelectorAll('#web3Tasks input');
+                    taskInputs.forEach(input => input.addEventListener('input', updateWeb3TaskReward));
+                },
+                calculate: () => {
+                    let grandTotal = 0;
+                    let csvData = [
+                        ['Task', 'Total Reward Pool', 'Total Winners', 'Reward Per Winner (USDT)']
+                    ];
+
+                    for (let i = 1; i <= 10; i++) {
+                        const poolInput = document.getElementById(`task${i}_pool`).value;
+                        const winnersInput = document.getElementById(`task${i}_winners`).value;
+                        const pool = parseNotation(poolInput);
+                        const winners = parseNotation(winnersInput);
+                        let rewardPerWinner = 0;
+
+                        if (winners > 0) {
+                            rewardPerWinner = pool / winners;
+                        }
+                        
+                        grandTotal += pool;
+                        
+                        csvData.push([
+                            `Task ${i}`,
+                            pool.toLocaleString('en-US'),
+                            winners.toLocaleString('en-US'),
+                            formatNumber(rewardPerWinner)
+                        ]);
+                    }
+
+                    return { result: formatNumber(grandTotal), unit: 'USDT', csvData: csvData };
+                },
+                outputTemplate: (val, unit) => `Grand Total Rewards = ${val} ${unit}`
+            }
+        };
+
+        /**
+         * Updates the Reward per Winner display for a single Web3 task instantly.
+         */
+        function updateWeb3TaskReward(event) {
+            const inputId = event.target.id;
+            const taskNum = inputId.match(/\d+/)[0];
+            
+            const poolInput = document.getElementById(`task${taskNum}_pool`).value;
+            const winnersInput = document.getElementById(`task${taskNum}_winners`).value;
+            
+            const pool = parseNotation(poolInput);
+            const winners = parseNotation(winnersInput);
+            const rewardDisplay = document.getElementById(`task${taskNum}_reward`);
+
+            if (winners > 0) {
+                const reward = pool / winners;
+                rewardDisplay.textContent = formatNumber(reward) + ' USDT';
+            } else {
+                rewardDisplay.textContent = 'Number of Winners cannot be zero';
+            }
+        }
+
+        // --- Main Event Handlers ---
+
+        /**
+         * Renders the UI based on the selected calculator type.
+         */
+        function renderCalculator(type) {
+            calculatorInputs.innerHTML = '';
+            resultsOutput.classList.add('hidden');
+            calculateBtn.classList.add('hidden');
+            exportCsvBtn.classList.add('hidden');
+
+            if (!type) return;
+
+            const calculator = calculators[type];
+            if (!calculator) return;
+
+            if (calculator.render) {
+                // For complex calculators (like Web3 Campaign)
+                calculator.render();
+                calculateBtn.classList.remove('hidden');
+                exportCsvBtn.classList.remove('hidden');
+            } else {
+                // For simple, formula-based calculators
+                let html = `<h3 class="text-xl font-semibold mb-4 text-blue-600 dark-mode:text-blue-400">${calculator.title}</h3>`;
+                calculator.inputs.forEach(input => {
+                    html += createInputField(input.id, input.label, input.placeholder);
+                });
+                calculatorInputs.innerHTML = html;
+                calculateBtn.classList.remove('hidden');
+            }
+        }
+
+        /**
+         * Executes the calculation and displays the result.
+         */
+        function performCalculation() {
+            const type = calculatorType.value;
+            if (!type) return;
+
+            const calculator = calculators[type];
+            const data = {};
+            let isInputValid = true;
+
+            // Collect data for simple calculators
+            if (calculator.inputs) {
+                calculator.inputs.forEach(input => {
+                    const inputElement = document.getElementById(input.id);
+                    if (inputElement) {
+                        data[input.id] = inputElement.value;
+                        // Simple check to see if input is totally empty (optional based on UX)
+                        if (!inputElement.value.trim() && input.id !== 'aprApy' && input.id !== 'stakedAmount') {
+                            isInputValid = true; // Allowing 0 or empty for now, as parseNotation handles it.
+                        }
+                    }
+                });
+            } else if (type === 'web3_campaign') {
+                 // The web3 calculator handles its own data collection internally in calculate()
+            }
+
+            // Perform calculation
+            const calculationResult = calculator.calculate(data);
+
+            // Display results
+            resultsOutput.classList.remove('hidden');
+            resultText.innerHTML = `<strong>${calculator.outputTemplate(calculationResult.result, calculationResult.unit)}</strong>`;
+            
+            // Show CSV button only if csvData is present (currently only for Web3)
+            if (calculationResult.csvData) {
+                exportCsvBtn.classList.remove('hidden');
+                exportCsvBtn.onclick = () => exportToCsv(type, calculationResult.csvData);
+            } else {
+                exportCsvBtn.classList.add('hidden');
+            }
+        }
+        
+        // --- CSV Export Function ---
+        
+        function exportToCsv(type, data) {
+            const calculator = calculators[type];
+            
+            // Convert array of arrays to CSV string
+            let csvContent = data.map(row => row.map(item => `"${item}"`).join(',')).join('\n');
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            
+            // Set file name
+            const filename = `${type}_results_${new Date().toISOString().slice(0, 10)}.csv`;
+            
+            if (link.download !== undefined) { 
+                // Feature detection for download attribute
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } else {
+                // Fallback for browsers without download attribute (less common now)
+                console.error("CSV export not supported in this browser version.");
+            }
+        }
+
+        // --- Dark/Light Mode and LocalStorage ---
+        
+        /**
+         * Initializes the mode based on user preference or localStorage.
+         */
+        function initializeMode() {
+            const savedMode = localStorage.getItem('theme-mode');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            if (savedMode === 'dark' || (!savedMode && prefersDark)) {
+                body.classList.add('dark-mode');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            } else {
+                body.classList.remove('dark-mode');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Toggles between dark and light mode.
+         */
+        function toggleMode() {
+            if (body.classList.contains('dark-mode')) {
+                body.classList.remove('dark-mode');
+                localStorage.setItem('theme-mode', 'light');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            } else {
+                body.classList.add('dark-mode');
+                localStorage.setItem('theme-mode', 'dark');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            }
+        }
+        
+        /**
+         * Initializes the saved calculator type from localStorage.
+         */
+        function initializeCalculator() {
+            const savedType = localStorage.getItem('last-calculator-type');
+            if (savedType && calculators[savedType]) {
+                calculatorType.value = savedType;
+                renderCalculator(savedType);
+            }
+        }
+
+        // --- Initialization and Listeners ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeMode();
+            initializeCalculator();
+            
+            // Main listeners
+            calculatorType.addEventListener('change', (e) => {
+                const selectedType = e.target.value;
+                localStorage.setItem('last-calculator-type', selectedType);
+                renderCalculator(selectedType);
+            });
+
+            calculateBtn.addEventListener('click', performCalculation);
+            modeToggle.addEventListener('click', toggleMode);
+        });
+
+    </script>
+</body>
+</html>
+
